@@ -19,11 +19,12 @@ import spray_metrics as sm  # noqa: E402
 
 def test_hiroyasu_arai_is_continuous_at_break_up():
     # The two formulas should give almost the same value at the break-up time
+    # (the times are 0.1 % either side of it). The limit is tight enough to fail with 29.
     d0, u0, rho_l, rho_a = 1e-4, 400.0, 684.0, 59.5
     t_break = corr.break_up_time(d0, u0, rho_l, rho_a)
     times = np.array([t_break * 0.999, t_break * 1.001])
     before, after = corr.hiroyasu_arai(times, d0, u0, rho_l, rho_a)
-    assert abs(after - before) / before < 0.02, (before, after)
+    assert abs(after - before) / before < 0.003, (before, after)
 
 
 def test_gci_reproduces_celik_2008_example():
