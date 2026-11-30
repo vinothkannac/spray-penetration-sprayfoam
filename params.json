@@ -50,6 +50,12 @@
     "angle_radial_percentile": 95,
     "naber_siebers_c": 0.26
   },
+  "sensitivity": {
+    "_comment": "Ranges for analysis/input_sensitivity.py as [low, high]. These are assumed ranges, not measured uncertainties. Only the correlation inputs change; the simulation is not rerun.",
+    "injection_velocity_m_s": [274.5, 389.0],
+    "velocity_coefficient": [0.8, 1.0],
+    "liquid_density_kg_m3": [640.0, 685.0]
+  },
   "images": {
     "enabled": true,
     "mesh_level": "medium",
