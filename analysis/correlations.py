@@ -18,10 +18,15 @@ Why I chose this correlation
 - The correlation was fitted to diesel sprays at much higher injection pressure than this
   tutorial uses. So my comparison shows agreement with an empirical trend. It is not a
   validation.
-- Constants: I have NOT checked them against the original paper (SAE 900475). For 28.65,
-  and for 0.39 and 2.95, I only have secondary evidence (see the README). One check needs no
-  source: the two formulas should meet at t_break. With 0.39 and 2.95 they differ by 0.07 %
-  for 28.65, and by 0.7 % for the rounded value 29 that I used before.
+- Constants: I checked them by eye against the original paper, Hiroyasu and Arai, SAE 900475
+  (1990), Eqs. 3-5 (0.39, 2.95 and 28.65), and against Arai (2022), Energies 15, 4926, Table 1,
+  original column (0.39, 2.95 and 28.7, which is 28.65 rounded). The two sources agree. The
+  two formulas also meet at t_break: they differ by 0.07 % for 28.65 and by 0.7 % for the
+  rounded value 29 that I used before.
+- Velocity coefficient: in both sources 0.39 is the velocity coefficient (Arai: Kv = Cv), fitted
+  to a jerk-type injection system. The pressure drop above uses cv = 1, so before break-up this
+  correlation gives a tip speed of 0.39 * U, not U. Deriving dp with cv = 0.39 would give a much
+  higher dp and a longer penetration after break-up. See the README, "Correlation constants".
 """
 import numpy as np
 
