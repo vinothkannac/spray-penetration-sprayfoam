@@ -3,7 +3,7 @@
 Hiroyasu & Arai (1990), tip penetration of a diesel spray that does not evaporate:
     S = 0.39 * sqrt(2*dp/rho_l) * t                 for t <  t_break
     S = 2.95 * (dp/rho_a)**0.25 * sqrt(d0 * t)      for t >= t_break
-    t_break = 29 * rho_l * d0 / sqrt(rho_a * dp)
+    t_break = 28.65 * rho_l * d0 / sqrt(rho_a * dp)
 
 Why I chose this correlation
 - It only needs the nozzle diameter, the injection velocity and the two densities, which I
@@ -18,8 +18,15 @@ Why I chose this correlation
 - The correlation was fitted to diesel sprays at much higher injection pressure than this
   tutorial uses. So my comparison shows agreement with an empirical trend. It is not a
   validation.
-- The constants 0.39, 2.95 and 29 still need to be checked against SAE 900475 before they
-  are quoted.
+- Constants: I checked them by eye against the original paper, Hiroyasu and Arai, SAE 900475
+  (1990), Eqs. 3-5 (0.39, 2.95 and 28.65), and against Arai (2022), Energies 15, 4926, Table 1,
+  original column (0.39, 2.95 and 28.7, which is 28.65 rounded). The two sources agree. The
+  two formulas also meet at t_break: they differ by 0.07 % for 28.65 and by 0.7 % for the
+  rounded value 29 that I used before.
+- Velocity coefficient: in both sources 0.39 is the velocity coefficient (Arai: Kv = Cv), fitted
+  to a jerk-type injection system. The pressure drop above uses cv = 1, so before break-up this
+  correlation gives a tip speed of 0.39 * U, not U. Deriving dp with cv = 0.39 would give a much
+  higher dp and a longer penetration after break-up. See the README, "Correlation constants".
 """
 import numpy as np
 
@@ -31,7 +38,7 @@ def pressure_drop(u0, rho_l, cv=1.0):
 
 def break_up_time(d0, u0, rho_l, rho_a, cv=1.0):
     dp = pressure_drop(u0, rho_l, cv)
-    return float(29.0 * rho_l * d0 / np.sqrt(rho_a * dp))
+    return float(28.65 * rho_l * d0 / np.sqrt(rho_a * dp))
 
 
 def hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=1.0):

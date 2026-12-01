@@ -1,0 +1,37 @@
+# I run the tests on every pull request and on every push to main. OpenFOAM is not needed,
+# because the tests use synthetic parcels and drawn images.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: "3.14"
+            requirements: requirements-lock.txt   # exact versions
+          - python-version: "3.12"
+            requirements: requirements.txt        # minimum versions, newest releases
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r ${{ matrix.requirements }}
+      - run: python tests/make_synthetic_cases.py
+      - run: python -m pytest tests
+      # The next two steps check that the scripts run to the end. The numbers from the
+      # synthetic data mean nothing.
+      - run: >
+          python analysis/run_analysis.py --params tests/synthetic/params_test.json
+          --cases tests/synthetic --out tests/synthetic_results
+      - run: python analysis/input_sensitivity.py --out tests/synthetic_results/input_sensitivity

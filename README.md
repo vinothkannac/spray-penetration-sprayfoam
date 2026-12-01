@@ -29,6 +29,8 @@ All numbers are from my run (`results/summary.json`, `results/validation_table.m
 
 - Penetration on the medium and fine meshes agrees with Hiroyasu–Arai to within about 6–10 % (mean absolute
   deviation over the window). The coarse mesh under-predicts by about 31 %.
+- The deviations depend strongly on the inputs I assumed for the correlation. Changing one input at a time moves the
+  medium-mesh mean absolute deviation between 7.6 % and 20.0 % (see [Correlation inputs](#correlation-inputs)).
 - Mesh sensitivity of the window-mean S99: 5.2 % between medium and fine (24.08 → 25.33 mm).
   **Grid convergence index: 9.1 % at the fine mesh** if I assume the formal second order. The script's observed
   order is p = 6.0, which gives a GCI of only 1.6 %, but I do not trust that value (see
@@ -99,11 +101,71 @@ ramp-up (the correlation starts at full velocity); I did not test this separatel
 |---|---|
 | Penetration `S99` | Axial distance from the nozzle containing 99 % of the liquid mass (parcel mass ∝ `nParticle · d³`). `S95` and `S_max` are also written to `results/metrics_*.csv`. |
 | Spray angle | Linear fit of the 95th-percentile radial parcel position between 20 % and 80 % of the penetration; full angle = 2·atan(slope). |
-| Correlation | Hiroyasu–Arai (1990) with the constant velocity and dp above; break-up time 85.2 µs, air density 59.5 kg/m³. |
+| Correlation | Hiroyasu–Arai (1990) with the constant velocity and dp above; break-up time 84.2 µs, air density 59.5 kg/m³. |
 | Deviation | (S99 − S_HA) / S_HA, averaged over 0.2–1.0 ms; "mean absolute" uses \|deviation\|. |
 
 I use a mass percentile rather than the furthest parcel because the furthest parcel is a single fast droplet and is
 noisy. The reasoning and the alternatives are in the comments of `analysis/spray_metrics.py`.
+
+### Correlation inputs
+
+`analysis/input_sensitivity.py` recalculates only the correlation and compares it with the saved parcel results, so it
+needs no new simulation. I chose the ranges myself (`sensitivity` in `params.json`); they are **not measured
+uncertainties**. The solver derives the velocity from the mass flow rate, so when I change the liquid density I also
+scale the velocity with 1/ρ_l. Velocities in the table are values at the baseline density.
+
+| One input changed | Coarse | Medium | Fine |
+|---|---:|---:|---:|
+| baseline (305 m/s, c_v = 1, 662 kg/m³) | 31.1 | 9.6 | 6.1 |
+| velocity 274.5 m/s (−10 %) | 27.4 | 7.6 | 6.7 |
+| velocity 389 m/s (peak of the injection table) | 39.0 | 20.0 | 15.5 |
+| velocity coefficient c_v = 0.8 | 38.4 | 19.2 | 14.7 |
+| liquid density 640 kg/m³ | 31.7 | 10.4 | 6.3 |
+| liquid density 685 kg/m³ | 30.5 | 9.0 | 6.0 |
+
+*Mean absolute deviation from the correlation over 0.2–1.0 ms, in %. Signed values are in
+`results/input_sensitivity/summary.md`.*
+
+![Penetration with the band of the correlation for the assumed input ranges](results/input_sensitivity/penetration_band.png)
+
+*Correlation band from all combinations of the low, baseline and high inputs (32.4 to 43.9 mm at 1 ms, baseline
+34.5 mm). It is not a confidence interval.*
+
+- The velocity and c_v matter much more than the liquid density.
+- The velocity and c_v ranges move the deviation by more than the difference between the medium and fine meshes
+  (9.6 % and 6.1 % at the baseline). So the 6–10 % agreement quoted above holds for my baseline choice, not in general.
+- The medium mesh is inside the band at the saved times from 0.65 ms, the fine mesh from 0.45 ms. Before that both are
+  below it, so these input ranges do not explain the early difference. The coarse mesh is never inside the band.
+
+### Correlation constants
+
+I checked the three constants by eye against the original paper and against a later review:
+
+- **Original paper.** H. Hiroyasu and M. Arai, SAE 900475 (1990), Eqs. 3–5, give 0.39, 2.95 and a break-up time
+  constant of 28.65. These match the code.
+- **Review.** M. Arai's 2022 [review](https://doi.org/10.3390/en15134926), Table 1, original column, gives 0.39,
+  2.95 and 28.7. The 28.7 is 28.65 rounded. I recomputed the table from its own formulas, Kbt = Kbl/(√2·Kv) and
+  Kp = 2^0.25·(Kbl·Kv)^0.5, and all entries reproduce (28.65, 2.95, 15.67, 3.36, 8.84, 3.36).
+- **Continuity.** The two formulas should meet at the break-up time. With 0.39 and 2.95 they differ by 0.07 % if the
+  break-up constant is 28.65, and by 0.7 % if it is 29. I used 29 before and now use 28.65. This changes the
+  break-up time from 85.2 to 84.2 µs. No saved time lies between the two, so no correlation value in `results/`
+  changes.
+
+**Which set, and what the other sets would do.** The review also lists modified sets from a common-rail system,
+for a nearly constant injection velocity: Kv = 0.60 (Kbl 13.3, Kbt 15.7, Kp 3.36) and Kv = 0.80 (Kbl 10.0,
+Kbt 8.84, Kp 3.36). For a jerk-pump experiment the review found the original set matched better. I keep the
+original set because it is the published one and my injection velocity is not rectangular (peak 389 m/s, about
+200 m/s at 1 ms). Neither set is shown to apply to this injector. With Kp = 3.36 and the same inputs the
+correlation predicts about 14 % longer penetration in the evaluation window, which is further from the medium and
+fine results on average. The input band above does not include this.
+
+**Velocity coefficient (open).** In both sources 0.39 is a velocity coefficient (Arai: Kv = Cv), fitted to a
+jerk-type system. The code derives the pressure drop from the velocity with cv = 1. Before break-up the
+correlation then gives a tip speed of 0.39 × U, about 119 m/s, while the simulation injects at 305 m/s. If I
+instead derived the pressure drop with cv = 0.39, it would be about 6.6 times higher and the penetration after
+break-up about 1.6 times longer (it scales with the pressure drop to the power 0.25). The tutorial gives a velocity
+and no pressure drop, so this is a modelling choice and I have no nozzle data to settle it. The cv range in the
+input study (0.8–1.0) does not cover it, so the band understates this uncertainty.
 
 ![Parcel clouds at 1 ms for the three meshes](results/figures/03_parcels.png)
 
@@ -244,8 +306,12 @@ results in this README use the default method.
 
 - **Not experimental validation.** The reference is an empirical correlation fitted to diesel sprays at much higher
   injection pressure and with other nozzles than this tutorial injector; the comparison is an extrapolation.
+- **Velocity coefficient.** The constants match the original paper, but the correlation's 0.39 is a velocity
+  coefficient and the pressure drop here uses cv = 1. Using cv = 0.39 would predict about 1.6 times longer
+  penetration after break-up (see [Correlation constants](#correlation-constants)).
 - **Constant-velocity correlation vs. time-varying injection** (Figure 3). A different but equally defensible choice
-  of velocity (the peak, say) would change the deviation by several percent.
+  of velocity (the peak, say) changes the medium-mesh mean absolute deviation from 9.6 % to 20.0 %
+  (see [Correlation inputs](#correlation-inputs)).
 - **Cold mode premise.** The spray is run at 293 K to suppress evaporation; I did not measure the evaporated fraction.
 - **Lagrangian sprays do not converge like single-phase flow** (Section 3). The GCI must be quoted with p = 2.
 - **Rendered frames are not optical measurements**: no refraction, scattering physics, vapour shadows or lens model.
@@ -261,13 +327,16 @@ results in this README use the default method.
 ```bash
 source /usr/lib/openfoam/openfoam2606/etc/bashrc        # ESI OpenFOAM v2306 or newer
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt                          # or requirements-lock.txt for exact versions
 
 python3 scripts/make_cases.py    # copies and patches the tutorial into cases/{coarse,medium,fine}
 # check injector values in params.json against the printed lines of constant/sprayCloudProperties
 ./Allrun                         # mesh + sprayFoam for all levels + analysis (about 2.5 h serial)
 ./Allclean                       # remove cases, test data and frames (keeps committed results)
 ```
+
+Correlation input study (uses the saved `results/metrics_*.csv`, no OpenFOAM needed):
+`python3 analysis/input_sensitivity.py`.
 
 Analysis only (after a run): `python3 analysis/run_analysis.py` (5 s, rewrites `results/`).
 The analysis refuses to run while `nozzle_diameter_m`, `injection_velocity_m_s` or `liquid_density_kg_m3` in
@@ -280,15 +349,19 @@ python3 tests/make_synthetic_cases.py && python3 -m pytest tests
 ```
 
 They check the Hiroyasu–Arai continuity at break-up, the GCI against the worked example of Celik et al. (2008),
-the mass percentile, the geometry, the parcel reader and the rejection of barycentric files. The image pipeline is tested
-separately on drawn wedges with a known length and angle (`tests/test_image_pipeline.py`).
+the mass percentile, the geometry, the parcel reader, the rejection of barycentric files and the scaling of the
+correlation inputs. The image pipeline is tested
+separately on drawn wedges with a known length and angle (`tests/test_image_pipeline.py`). GitHub Actions
+(`.github/workflows/tests.yml`) runs the tests on pull requests and on pushes to `main`.
 
 ## 7. Repository layout
 
 ```
 README.md
 params.json                    all settings (mode, meshes, injector, metrics, image settings)
-requirements.txt
+LICENSE                        MIT license
+requirements.txt / requirements-lock.txt   minimum and exact package versions
+.github/workflows/tests.yml    runs the tests on GitHub
 Allrun / Allclean              run everything / remove generated data
 scripts/make_cases.py          copies and patches the tutorial into cases/{coarse,medium,fine}
 analysis/
@@ -299,13 +372,20 @@ analysis/
   image_pipeline.py            image processing (also a command-line tool for real frames)
   image_study.py               sensitivity and stress study of the image pipeline on drawn frames
   plotting.py                  figures of the spray study
+  input_sensitivity.py         effect of the assumed inputs on the correlation comparison
   run_analysis.py              orchestrates the analysis, writes results/
 tests/                         unit tests and a synthetic-data generator
-results/                       summary.json, tables, per-mesh metrics, figures/ (frames/ is not versioned)
+results/                       summary.json, tables, per-mesh metrics, input_sensitivity/, figures/ (frames/ is not versioned)
 cases/                         generated by make_cases.py / sprayFoam (not versioned)
 ```
 
 Each script starts with a docstring and comments that explain why I chose the method and what the alternatives are.
+
+## License
+
+The files in this repository are under the [MIT License](LICENSE). The license does not cover OpenFOAM or its
+tutorials, which have their own license (GPL). They are not part of this repository: `scripts/make_cases.py` copies the
+tutorial from your OpenFOAM installation into `cases/`, which is not versioned.
 
 ## References
 
