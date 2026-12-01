@@ -139,16 +139,33 @@ scale the velocity with 1/ρ_l. Velocities in the table are values at the baseli
 
 ### Correlation constants
 
-I have **not** checked 0.39, 2.95 and the break-up time constant against the original paper (SAE 900475). This is the
-evidence I have:
+I checked the three constants by eye against the original paper and against a later review:
 
-- **Continuity (no source needed).** The two formulas should meet at the break-up time. With 0.39 and 2.95 they differ
-  by 0.07 % if the break-up constant is 28.65, and by 0.7 % if it is 29. I used 29 before and now use 28.65. This
-  changes the break-up time from 85.2 to 84.2 µs. No saved time lies between the two, so no correlation value in
-  `results/` changes. This check tests that the three constants fit together, not that they are correct.
-- **Secondary sources.** M. Arai's 2022 [review](https://doi.org/10.3390/en15134926) gives the same form of the
-  equations. An automated page reader reported that its Table 1 lists 0.39, 2.95 and 28.7 as the original values. The
-  table is an image and I have not confirmed these numbers by eye.
+- **Original paper.** H. Hiroyasu and M. Arai, SAE 900475 (1990), Eqs. 3–5, give 0.39, 2.95 and a break-up time
+  constant of 28.65. These match the code.
+- **Review.** M. Arai's 2022 [review](https://doi.org/10.3390/en15134926), Table 1, original column, gives 0.39,
+  2.95 and 28.7. The 28.7 is 28.65 rounded. I recomputed the table from its own formulas, Kbt = Kbl/(√2·Kv) and
+  Kp = 2^0.25·(Kbl·Kv)^0.5, and all entries reproduce (28.65, 2.95, 15.67, 3.36, 8.84, 3.36).
+- **Continuity.** The two formulas should meet at the break-up time. With 0.39 and 2.95 they differ by 0.07 % if the
+  break-up constant is 28.65, and by 0.7 % if it is 29. I used 29 before and now use 28.65. This changes the
+  break-up time from 85.2 to 84.2 µs. No saved time lies between the two, so no correlation value in `results/`
+  changes.
+
+**Which set, and what the other sets would do.** The review also lists modified sets from a common-rail system,
+for a nearly constant injection velocity: Kv = 0.60 (Kbl 13.3, Kbt 15.7, Kp 3.36) and Kv = 0.80 (Kbl 10.0,
+Kbt 8.84, Kp 3.36). For a jerk-pump experiment the review found the original set matched better. I keep the
+original set because it is the published one and my injection velocity is not rectangular (peak 389 m/s, about
+200 m/s at 1 ms). Neither set is shown to apply to this injector. With Kp = 3.36 and the same inputs the
+correlation predicts about 14 % longer penetration in the evaluation window, which is further from the medium and
+fine results on average. The input band above does not include this.
+
+**Velocity coefficient (open).** In both sources 0.39 is a velocity coefficient (Arai: Kv = Cv), fitted to a
+jerk-type system. The code derives the pressure drop from the velocity with cv = 1. Before break-up the
+correlation then gives a tip speed of 0.39 × U, about 119 m/s, while the simulation injects at 305 m/s. If I
+instead derived the pressure drop with cv = 0.39, it would be about 6.6 times higher and the penetration after
+break-up about 1.6 times longer (it scales with the pressure drop to the power 0.25). The tutorial gives a velocity
+and no pressure drop, so this is a modelling choice and I have no nozzle data to settle it. The cv range in the
+input study (0.8–1.0) does not cover it, so the band understates this uncertainty.
 
 ![Parcel clouds at 1 ms for the three meshes](results/figures/03_parcels.png)
 
@@ -289,8 +306,9 @@ results in this README use the default method.
 
 - **Not experimental validation.** The reference is an empirical correlation fitted to diesel sprays at much higher
   injection pressure and with other nozzles than this tutorial injector; the comparison is an extrapolation.
-- **The correlation constants are not checked against the original paper** (see
-  [Correlation constants](#correlation-constants)).
+- **Velocity coefficient.** The constants match the original paper, but the correlation's 0.39 is a velocity
+  coefficient and the pressure drop here uses cv = 1. Using cv = 0.39 would predict about 1.6 times longer
+  penetration after break-up (see [Correlation constants](#correlation-constants)).
 - **Constant-velocity correlation vs. time-varying injection** (Figure 3). A different but equally defensible choice
   of velocity (the peak, say) changes the medium-mesh mean absolute deviation from 9.6 % to 20.0 %
   (see [Correlation inputs](#correlation-inputs)).
