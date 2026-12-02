@@ -16,8 +16,8 @@ How I set it up
 - The ranges are in params.json (sensitivity). I chose them myself. They are not measured
   uncertainties, so the band is NOT a confidence interval.
   Velocity: -10 % from the time mean up to the peak of the injection table (389 m/s).
-  Velocity coefficient cv: 0.8 to 1.0. A lower cv gives a higher pressure drop for the same
-  velocity. Liquid density: 640 to 685 kg/m3.
+  Velocity coefficient cv: 0.39 (the baseline, the value of the correlation) to 1.0 (no loss in
+  the nozzle). A lower cv gives a higher pressure drop for the same velocity. Liquid density: 640 to 685 kg/m3.
 - The solver gets the velocity from the mass flow rate, U = mdot / (Cd * A * rho_l). So a
   different density also means a different velocity: U is proportional to 1/rho_l. I keep
   that link when I change the density.
@@ -46,7 +46,7 @@ def correlation(t, injector, rho_a, velocity, cv, density):
 
 
 def baseline_inputs(injector):
-    return {"velocity": injector["injection_velocity_m_s"], "cv": 1.0,
+    return {"velocity": injector["injection_velocity_m_s"], "cv": injector["velocity_coefficient"],
             "density": injector["liquid_density_kg_m3"]}
 
 
