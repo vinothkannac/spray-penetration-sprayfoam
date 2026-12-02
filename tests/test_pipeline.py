@@ -27,6 +27,15 @@ def test_hiroyasu_arai_is_continuous_at_break_up():
     assert abs(after - before) / before < 0.003, (before, after)
 
 
+def test_tip_speed_before_break_up_is_the_injection_velocity():
+    # With cv = 0.39 (the velocity coefficient of the correlation) the first stage is S = U * t.
+    # With cv = 1 it would be 0.39 * U, which does not match an injection at U.
+    d0, u0, rho_l, rho_a = 1e-4, 400.0, 684.0, 59.5
+    t = 0.5 * corr.break_up_time(d0, u0, rho_l, rho_a)
+    np.testing.assert_allclose(corr.hiroyasu_arai(t, d0, u0, rho_l, rho_a), u0 * t, rtol=1e-12)
+    np.testing.assert_allclose(corr.hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=1.0), 0.39 * u0 * t, rtol=1e-12)
+
+
 def test_gci_reproduces_celik_2008_example():
     # I use the 2-D example of Celik et al., J. Fluids Eng. 130 (2008): p = 1.53, GCI_fine = 2.2 %
     result = corr.gci(6.063, 5.972, 5.863, 18000, 8000, 4500, dim=2)

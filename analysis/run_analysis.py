@@ -41,7 +41,7 @@ import spray_metrics as sm
 def require_inputs(params):
     """Stop if an injector value is still missing."""
     missing = []
-    for key in ("nozzle_diameter_m", "injection_velocity_m_s", "liquid_density_kg_m3"):
+    for key in ("nozzle_diameter_m", "injection_velocity_m_s", "liquid_density_kg_m3", "velocity_coefficient"):
         if params["injector"].get(key) is None:
             missing.append(key)
     if missing:
@@ -70,7 +70,8 @@ def analyse_parcels(params, cases_dir, levels, rho_a, out_dir):
                                      params["metrics"])
         table["S_corr"] = corr.hiroyasu_arai(table["t"].values, injector["nozzle_diameter_m"],
                                              injector["injection_velocity_m_s"],
-                                             injector["liquid_density_kg_m3"], rho_a)
+                                             injector["liquid_density_kg_m3"], rho_a,
+                                             injector["velocity_coefficient"])
         table.to_csv(out_dir / f"metrics_{level}.csv", index=False)
         series[level] = table
         mesh_info[level] = json.loads((case / "mesh_info.json").read_text())
@@ -241,7 +242,7 @@ def main():
 
     # 6. Summary files
     break_up = corr.break_up_time(injector["nozzle_diameter_m"], injector["injection_velocity_m_s"],
-                                  injector["liquid_density_kg_m3"], rho_a)
+                                  injector["liquid_density_kg_m3"], rho_a, injector["velocity_coefficient"])
     summary = {
         "mode": params["mode"],
         "primary_metric": primary,

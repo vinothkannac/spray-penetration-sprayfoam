@@ -12,9 +12,11 @@ Why I chose this correlation
   Naber & Siebers (1996) and Dent (1971) are other options. In the end the results should be
   compared with measured data, for example the ECN "Spray A" case.
 - Pressure drop: the tutorial gives a velocity and not a pressure, so I use
-  dp = 0.5 * rho_l * U^2, which means a velocity coefficient of 1. A real nozzle has a value
-  below 1. That would give a higher dp for the same velocity and a slightly longer predicted
-  penetration. I kept 1 because I have no nozzle data. The argument cv changes it.
+  dp = 0.5 * rho_l * (U / cv)^2 with cv = 0.39, the velocity coefficient of the correlation
+  itself. With this the tip speed before break-up, 0.39 * sqrt(2*dp/rho_l), is the injection
+  velocity U. I first used cv = 1 (dp = 0.5 * rho_l * U^2). Then the correlation gave a tip
+  speed of 0.39 * U, which does not match an injection at U, and a penetration after break-up
+  about 1.6 times too short. The argument cv changes it.
 - The correlation was fitted to diesel sprays at much higher injection pressure than this
   tutorial uses. So my comparison shows agreement with an empirical trend. It is not a
   validation.
@@ -24,24 +26,26 @@ Why I chose this correlation
   two formulas also meet at t_break: they differ by 0.07 % for 28.65 and by 0.7 % for the
   rounded value 29 that I used before.
 - Velocity coefficient: in both sources 0.39 is the velocity coefficient (Arai: Kv = Cv), fitted
-  to a jerk-type injection system. The pressure drop above uses cv = 1, so before break-up this
-  correlation gives a tip speed of 0.39 * U, not U. Deriving dp with cv = 0.39 would give a much
-  higher dp and a longer penetration after break-up. See the README, "Correlation constants".
+  to a jerk-type injection system. The pressure drop is therefore derived with cv = 0.39
+  (params.json, injector.velocity_coefficient). A nozzle that is not a jerk-pump system may have
+  another value; the input study varies it. See the README, "Correlation constants".
 """
 import numpy as np
 
+CV_HIROYASU_ARAI = 0.39  # velocity coefficient of the correlation (SAE 900475)
 
-def pressure_drop(u0, rho_l, cv=1.0):
+
+def pressure_drop(u0, rho_l, cv=CV_HIROYASU_ARAI):
     """Pressure drop from the injection velocity, using u0 = cv * sqrt(2*dp/rho_l)."""
     return 0.5 * rho_l * (u0 / cv) ** 2
 
 
-def break_up_time(d0, u0, rho_l, rho_a, cv=1.0):
+def break_up_time(d0, u0, rho_l, rho_a, cv=CV_HIROYASU_ARAI):
     dp = pressure_drop(u0, rho_l, cv)
     return float(28.65 * rho_l * d0 / np.sqrt(rho_a * dp))
 
 
-def hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=1.0):
+def hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=CV_HIROYASU_ARAI):
     t = np.asarray(t, dtype=float)
     dp = pressure_drop(u0, rho_l, cv)
     t_break = break_up_time(d0, u0, rho_l, rho_a, cv)

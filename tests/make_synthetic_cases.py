@@ -42,7 +42,8 @@ flowRateProfile table ((0 0.1) (1e-4 9) (1.25e-3 4) (1.251e-3 0));
 
 TEST_PARAMS = {
     "injector": {"origin_m": [0.0, 0.0995, 0.0], "direction": [0.0, -1.0, 0.0],
-                 "nozzle_diameter_m": 1.0e-4, "injection_velocity_m_s": 400.0, "liquid_density_kg_m3": 684.0},
+                 "nozzle_diameter_m": 1.0e-4, "injection_velocity_m_s": 400.0, "liquid_density_kg_m3": 684.0,
+                 "velocity_coefficient": 0.39},
     "ambient": {"pressure_Pa": 5.0e6, "temperature_K": 293.0, "gas_constant_J_per_kgK": 287.0},
 }
 
@@ -97,7 +98,8 @@ def main():
         for t in np.arange(1, 21) * 5e-5:  # 20 times, every 50 microseconds
             tip = bias * float(corr.hiroyasu_arai(t, injector["nozzle_diameter_m"],
                                                   injector["injection_velocity_m_s"],
-                                                  injector["liquid_density_kg_m3"], rho_a))
+                                                  injector["liquid_density_kg_m3"], rho_a,
+                                                  injector["velocity_coefficient"]))
             n = int(2500 + 4.0e6 * t)  # more parcels at later times
             pos, diameter = make_parcels(rng, tip, n, origin, axis, half_angle)
             write_time_folder(case, f"{t:g}", pos, diameter)

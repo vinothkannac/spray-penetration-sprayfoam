@@ -25,7 +25,8 @@
     "nozzle_diameter_m": 0.00019,
     "injection_velocity_m_s": 305.0,
     "liquid_density_kg_m3": 662.0,
-    "_comment": "origin/direction as in the tutorial (check position/direction in sprayCloudProperties). Effective injection velocity: Umag in the injection model. Pressure drop for the correlation is derived as dp = 0.5*rho_l*U^2 (discharge/velocity coefficient = 1); state this assumption in the README.",
+    "velocity_coefficient": 0.39,
+    "_comment": "origin/direction as in the tutorial (check position/direction in sprayCloudProperties). Effective injection velocity: Umag in the injection model. Pressure drop for the correlation is derived as dp = 0.5*rho_l*(U/cv)^2 with cv = velocity_coefficient = 0.39, the value of the Hiroyasu-Arai (1990) correlation (SAE 900475, Eqs. 3-5). With it the correlation tip speed before break-up equals U.",
     "_basis": "sprayCloudProperties (ESI v2606 aachenBomb): outerDiameter 1.9e-4; flowType flowRateAndDischarge, Cd 0.9, massTotal 6e-6 kg over 1.25 ms with a time-varying flowRateProfile, so U(t)=mdot(t)/(Cd*A*rho). Peak ~389 m/s, mean over 0-1 ms ~305 m/s (used here). rho = n-heptane liquid at T0=320 K, ~662 kg/m3 (literature estimate, NOT read from OpenFOAM; tutorial rho0=1000 is a placeholder). The correlation assumes constant U, so this is an approximation."
   },
   "ambient": {
@@ -53,7 +54,7 @@
   "sensitivity": {
     "_comment": "Ranges for analysis/input_sensitivity.py as [low, high]. These are assumed ranges, not measured uncertainties. Only the correlation inputs change; the simulation is not rerun.",
     "injection_velocity_m_s": [274.5, 389.0],
-    "velocity_coefficient": [0.8, 1.0],
+    "velocity_coefficient": [0.39, 1.0],
     "liquid_density_kg_m3": [640.0, 685.0]
   },
   "images": {
