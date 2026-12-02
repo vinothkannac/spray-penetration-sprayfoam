@@ -35,6 +35,9 @@ All numbers are from my run (`results/summary.json`, `results/validation_table.m
 - The deviations depend on the inputs I assumed for the correlation. Changing one input at a time moves the
   medium-mesh mean absolute deviation between 40.5 % and 50.0 % at c_v = 0.39, and 9.6 % at c_v = 1
   (see [Correlation inputs](#correlation-inputs)).
+- The injection ramp-up does **not** explain the gap: using the velocity history of the injection table in the
+  correlation leaves 42–46 % on the medium mesh. The simulation also grows faster than the correlation
+  (S ~ t^0.7 against t^0.5), so the gap closes with time (see [Ramp-up check](#ramp-up-check)).
 - Mesh sensitivity of the window-mean S99: 5.2 % between medium and fine (24.08 → 25.33 mm).
   **Grid convergence index: 9.1 % at the fine mesh** if I assume the formal second order. The script's observed
   order is p = 6.0, which gives a GCI of only 1.6 %, but I do not trust that value (see
@@ -97,8 +100,8 @@ n-heptane at 320 K, not a value read from OpenFOAM.*
 This matters for the comparison: **Hiroyasu–Arai assumes a constant velocity, the simulation does not.** I use the
 time-mean velocity (305 m/s) and the pressure drop dp = ½ ρ_l (U / c_v)² with c_v = 0.39, the velocity coefficient
 of the correlation (dp is about 2·10⁸ Pa). With this choice the first stage of the correlation is S = U·t. The
-deviation is largest before 0.4 ms. This probably reflects the injection ramp-up (the correlation starts at full
-velocity); I did not test this separately.
+deviation is largest before 0.4 ms. I expected the injection ramp-up to explain this, and tested it: it does not
+(see [Ramp-up check](#ramp-up-check)).
 
 ## 2. How penetration and angle are measured
 
@@ -143,6 +146,42 @@ edge of the band is the c_v = 1 curve. It is not a confidence interval.*
   only one that does it. I have no nozzle data to say which c_v applies to this injector.
 - The medium mesh is inside the band at the saved times from 0.65 ms, the fine mesh from 0.45 ms, but only because the
   band reaches down to the c_v = 1 curve. Before that both are below it. The coarse mesh is never inside the band.
+
+### Ramp-up check
+
+The correlation assumes a constant velocity and the simulation does not (Figure 3), so I tested whether this explains
+the gap. `analysis/ramp_up_check.py` uses the saved parcel results and the injection table of the tutorial (the same
+table as the cases that were run), so it needs no new simulation. It tests the correlation with two velocities that
+change with time. Both are my own heuristics and not part of the published correlation. The cumulative mean is the mean
+velocity since the start of injection, which fits a tip position that depends on the history. The instantaneous velocity
+ignores the history and only shows how much the late velocity matters.
+
+| Correlation with | Coarse | Medium | Fine | Medium at 0.05 ms | Medium at 1 ms |
+|---|---:|---:|---:|---:|---:|
+| constant mean velocity (baseline) | 57.0 | 43.6 | 40.4 | −76.5 | −37.5 |
+| cumulative-mean velocity | 58.5 | 45.5 | 42.5 | −61.4 | −37.6 |
+| instantaneous velocity | 55.7 | 42.0 | 38.9 | −75.3 | −23.1 |
+
+*Mean absolute deviation of S99 from the correlation over 0.2–1.0 ms, in %; the last two columns are the signed deviation.
+Figure: `results/ramp_up_check/ramp_up_check.png`, numbers: `results/ramp_up_check/summary.md`.*
+
+- **The ramp-up is not the main reason.** The cumulative-mean velocity reduces the deviation only at the first saved
+  time (−76 % to −61 %). In the window it is slightly worse, and at 1 ms it is the same as the constant velocity,
+  because the baseline is the mean over 0–1 ms. Even the instantaneous velocity, which ignores the history, leaves 42 %
+  on the medium mesh.
+- **The metric is not the reason either.** S_max, the furthest parcel, differs from S99 by less than 1 % at 1 ms
+  (medium mesh: 43.1 % against 43.6 %).
+- **The shape differs, and this does not depend on c_v.** After break-up the correlation grows as t^0.5. The window
+  values of S99 follow t^0.68 to t^0.74. So the simulation catches up with time: the deviation goes from −76 % at
+  0.05 ms to −38 % at 1 ms. A velocity coefficient cannot change an exponent, so this is not a calibration problem alone.
+  I did not find the cause. A start-up effect (parcels still filling the spray in the first 0.5 ms) or the model
+  setup are candidates; I have not tested either.
+- **Implied c_v.** The c_v that makes the second stage of the correlation equal to the simulation is 2.1 at 0.2 ms and
+  1.0 at 1 ms on the medium mesh (fine: 1.75 and 0.94). It is a diagnostic and not a fit. A value above 1 is not
+  physical for a nozzle, so the early part cannot be matched with any c_v. Only the last part of the window is
+  consistent with c_v near 1, and this is not evidence that c_v = 1 is right.
+- **The stage before break-up cannot be tested.** With c_v = 0.39 it ends at 32.8 µs, and the first saved time is
+  50 µs. Testing S = U·t would need a write interval of 5 µs or less for the first 0.1 ms, which means a new run.
 
 ### Correlation constants
 
@@ -325,7 +364,8 @@ results in this README use the default method.
   [Correlation constants](#correlation-constants)).
 - **Constant-velocity correlation vs. time-varying injection** (Figure 3). A different but equally defensible choice
   of velocity (the peak, say) changes the medium-mesh mean absolute deviation from 43.6 % to 50.0 %
-  (see [Correlation inputs](#correlation-inputs)).
+  (see [Correlation inputs](#correlation-inputs)). Using the velocity history instead does not close the gap
+  (see [Ramp-up check](#ramp-up-check)); its cause is open.
 - **Cold mode premise.** The spray is run at 293 K to suppress evaporation; I did not measure the evaporated fraction.
 - **Lagrangian sprays do not converge like single-phase flow** (Section 3). The GCI must be quoted with p = 2.
 - **Rendered frames are not optical measurements**: no refraction, scattering physics, vapour shadows or lens model.
@@ -349,11 +389,12 @@ python3 scripts/make_cases.py    # copies and patches the tutorial into cases/{c
 ./Allclean                       # remove cases, test data and frames (keeps committed results)
 ```
 
-Correlation input study (uses the saved `results/metrics_*.csv`, no OpenFOAM needed):
-`python3 analysis/input_sensitivity.py`.
+Correlation input study and ramp-up check (use the saved `results/metrics_*.csv`, no OpenFOAM needed):
+`python3 analysis/input_sensitivity.py` and `python3 analysis/ramp_up_check.py --injection-case $FOAM_TUTORIALS/lagrangian/sprayFoam/aachenBomb`
+(the second one reads the injection table of a case or of the tutorial).
 
 Analysis only (after a run): `python3 analysis/run_analysis.py` (5 s, rewrites `results/`).
-The analysis refuses to run while `nozzle_diameter_m`, `injection_velocity_m_s` or `liquid_density_kg_m3` in
+The analysis refuses to run while `nozzle_diameter_m`, `injection_velocity_m_s`, `liquid_density_kg_m3` or `velocity_coefficient` in
 `params.json` are null, so that a correlation built from guessed inputs cannot be produced by accident.
 
 Tests (no OpenFOAM needed; they use synthetic parcels, whose numbers must never be quoted):
@@ -387,9 +428,10 @@ analysis/
   image_study.py               sensitivity and stress study of the image pipeline on drawn frames
   plotting.py                  figures of the spray study
   input_sensitivity.py         effect of the assumed inputs on the correlation comparison
+  ramp_up_check.py             velocity history in the correlation, exponent and implied c_v
   run_analysis.py              orchestrates the analysis, writes results/
 tests/                         unit tests and a synthetic-data generator
-results/                       summary.json, tables, per-mesh metrics, input_sensitivity/, figures/ (frames/ is not versioned)
+results/                       summary.json, tables, per-mesh metrics, input_sensitivity/, ramp_up_check/, figures/ (frames/ is not versioned)
 cases/                         generated by make_cases.py / sprayFoam (not versioned)
 ```
 
