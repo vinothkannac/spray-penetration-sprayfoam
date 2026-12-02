@@ -35,3 +35,7 @@ jobs:
           python analysis/run_analysis.py --params tests/synthetic/params_test.json
           --cases tests/synthetic --out tests/synthetic_results
       - run: python analysis/input_sensitivity.py --out tests/synthetic_results/input_sensitivity
+      - run: >
+          python analysis/ramp_up_check.py --params tests/synthetic/params_test.json
+          --results tests/synthetic_results --injection-case tests/synthetic/medium
+          --out tests/synthetic_results/ramp_up_check
