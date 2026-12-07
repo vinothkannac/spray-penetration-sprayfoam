@@ -32,7 +32,8 @@ Check 2: comparison without the velocity coefficient
   scales with cv^(-1/2) and with t^(1/2). So two things can be compared without choosing cv:
   the exponent n in S ~ t^n (the correlation gives 0.5), and the cv that would make the second
   stage of the correlation equal to the simulation ("implied cv"). The implied cv is a
-  diagnostic and not a fit. A value above 1 is not physical for a nozzle.
+  diagnostic and not a fit. A value above 1 is not physical for a nozzle. Times before the
+  break-up time of their own implied cv are left out, because the second stage does not apply.
 - The stage before break-up cannot be checked with the saved data. With cv = 0.39 it ends at
   32.8 us and the first saved time is 50 us. The report says so.
 """
@@ -123,6 +124,16 @@ def implied_cv(t, s_sim, injector, rho_a, u):
     return cv, t >= t_break
 
 
+def summarise_implied_cv(t, cv, second_stage):
+    """Mean, first and last implied cv, only over the times where the second stage applies."""
+    t, cv = t[second_stage], cv[second_stage]
+    if not len(cv):
+        return {"implied_cv_mean": np.nan, "implied_cv_first": np.nan, "implied_cv_last": np.nan,
+                "first_used_time_s": np.nan}
+    return {"implied_cv_mean": float(np.mean(cv)), "implied_cv_first": float(cv[0]),
+            "implied_cv_last": float(cv[-1]), "first_used_time_s": float(t[0])}
+
+
 def analyse(series, params, rho_a, primary, injection):
     injector = params["injector"]
     window = params["metrics"]["eval_window_s"]
@@ -152,8 +163,7 @@ def analyse(series, params, rho_a, primary, injection):
         t_w = table["t"].values[selected]
         cv_implied, second_stage = implied_cv(t_w, s_sim[selected], injector, rho_a, injector["injection_velocity_m_s"])
         shape_rows.append({"mesh": level, "exponent_n": time_exponent(t_w, s_sim[selected]),
-                           "implied_cv_mean": float(np.mean(cv_implied)),
-                           "implied_cv_first": float(cv_implied[0]), "implied_cv_last": float(cv_implied[-1]),
+                           **summarise_implied_cv(t_w, cv_implied, second_stage),
                            "second_stage_times": int(second_stage.sum()), "window_times": int(len(t_w))})
     exponent_corr = time_exponent(t_all[(t_all >= window[0] - 1e-12) & (t_all <= window[1] + 1e-12)],
                                   variants["constant"][(t_all >= window[0] - 1e-12) & (t_all <= window[1] + 1e-12)])
@@ -179,11 +189,12 @@ def write_markdown(path, variants, shape, exponent_corr, t_break, first_time, le
                      f" | {medium['dev_at_first_time_pct']:+.1f} | {medium['dev_at_last_time_pct']:+.1f} |")
     lines += ["", "Check 2: shape and implied velocity coefficient (window only).", "",
               f"The correlation after break-up gives an exponent n = {exponent_corr:.2f} in S ~ t^n.", "",
-              "| Mesh | exponent n of S99 | implied cv, mean | implied cv at first time | implied cv at last time | times in the second stage |",
-              "|---|---:|---:|---:|---:|---:|"]
+              "The implied cv uses only the times in the second stage. Before break-up the formula does not apply.", "",
+              "| Mesh | exponent n of S99 | implied cv, mean | implied cv at first used time | implied cv at last used time | first used time (ms) | times in the second stage |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
     for row in shape.to_dict(orient="records"):
         lines.append(f"| {row['mesh']} | {row['exponent_n']:.2f} | {row['implied_cv_mean']:.2f} | "
-                     f"{row['implied_cv_first']:.2f} | {row['implied_cv_last']:.2f} | "
+                     f"{row['implied_cv_first']:.2f} | {row['implied_cv_last']:.2f} | {row['first_used_time_s'] * 1e3:g} | "
                      f"{row['second_stage_times']} of {row['window_times']} |")
     lines += ["", f"Stage before break-up (S = U t, no cv): it ends at {t_break * 1e6:.1f} us and the first saved time is "
               f"{first_time * 1e6:.0f} us, so the saved data cannot test it."]
