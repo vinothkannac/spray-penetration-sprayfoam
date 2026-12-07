@@ -72,3 +72,16 @@ def test_implied_cv_reproduces_the_simulation():
     cv, second_stage = check.implied_cv(t, s, INJECTOR, RHO_A, 305.0)
     np.testing.assert_allclose(cv, 0.7, rtol=1e-9)
     assert second_stage.all()
+
+
+def test_implied_cv_summary_leaves_out_times_before_break_up():
+    t = np.array([2e-4, 3e-4, 4e-4])
+    out = check.summarise_implied_cv(t, np.array([3.4, 2.0, 1.0]), np.array([False, True, True]))
+    assert out["implied_cv_mean"] == pytest.approx(1.5)
+    assert out["implied_cv_first"] == 2.0
+    assert out["first_used_time_s"] == 3e-4
+
+
+def test_implied_cv_summary_without_any_second_stage_time():
+    out = check.summarise_implied_cv(np.array([2e-4]), np.array([3.4]), np.array([False]))
+    assert all(np.isnan(value) for value in out.values())
