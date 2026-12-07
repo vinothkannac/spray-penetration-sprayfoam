@@ -10,10 +10,12 @@ Check 2: shape and implied velocity coefficient (window only).
 
 The correlation after break-up gives an exponent n = 0.50 in S ~ t^n.
 
-| Mesh | exponent n of S99 | implied cv, mean | implied cv at first time | implied cv at last time | times in the second stage |
-|---|---:|---:|---:|---:|---:|
-| coarse | 0.74 | 2.19 | 3.44 | 1.60 | 15 of 17 |
-| medium | 0.72 | 1.27 | 2.09 | 1.00 | 17 of 17 |
-| fine | 0.68 | 1.12 | 1.75 | 0.94 | 17 of 17 |
+The implied cv uses only the times in the second stage. Before break-up the formula does not apply.
+
+| Mesh | exponent n of S99 | implied cv, mean | implied cv at first used time | implied cv at last used time | first used time (ms) | times in the second stage |
+|---|---:|---:|---:|---:|---:|---:|
+| coarse | 0.74 | 2.05 | 2.84 | 1.60 | 0.3 | 15 of 17 |
+| medium | 0.72 | 1.27 | 2.09 | 1.00 | 0.2 | 17 of 17 |
+| fine | 0.68 | 1.12 | 1.75 | 0.94 | 0.2 | 17 of 17 |
 
 Stage before break-up (S = U t, no cv): it ends at 32.8 us and the first saved time is 50 us, so the saved data cannot test it.
