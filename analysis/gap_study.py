@@ -14,7 +14,8 @@ Which correlation
   U = sqrt(2*dp/rho_l). So the pressure drop that belongs to this injector is
   0.5 * rho_l * (U / cv)^2 with cv near 1. A discharge coefficient is the velocity coefficient
   times the area coefficient, and the area coefficient is at most 1, so cv >= Cd = 0.9.
-- I therefore list the deviation for cv = 0.9 and 1, and for the cv = 0.39 of params.json.
+- I therefore list the deviation for cv = 0.9 (params.json) and 1. cv = 0.39 is listed too, to
+  show what the earlier choice gave.
 
 The constant-velocity case is compared with the same constant U as the others. It is the only
 case that injects the way the correlation assumes.
@@ -103,7 +104,7 @@ def plot_cases(series, params, rho_a, primary, out):
     for axis, name in zip(axes.flat, [n for n in names if n != "baseline"]):
         axis.axvspan(window[0] * 1e3, window[1] * 1e3, color=pl.COLORS["window"], zorder=0)
         t = base["t"].values
-        for cv, style in ((0.39, "--"), (1.0, ":")):
+        for cv, style in ((0.9, "--"), (1.0, ":")):
             axis.plot(t * 1e3, correlation(t, params, rho_a, cv) * 1e3, style, color=pl.COLORS["corr"],
                       lw=1.4, label=f"correlation, cv = {cv:g}")
         axis.plot(t * 1e3, base[primary] * 1e3, color=pl.COLORS["medium"], lw=1.6, label="baseline")
