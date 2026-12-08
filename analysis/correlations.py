@@ -12,11 +12,8 @@ Why I chose this correlation
   Naber & Siebers (1996) and Dent (1971) are other options. In the end the results should be
   compared with measured data, for example the ECN "Spray A" case.
 - Pressure drop: the tutorial gives a velocity and not a pressure, so I use
-  dp = 0.5 * rho_l * (U / cv)^2 with cv = 0.39, the velocity coefficient of the correlation
-  itself. With this the tip speed before break-up, 0.39 * sqrt(2*dp/rho_l), is the injection
-  velocity U. I first used cv = 1 (dp = 0.5 * rho_l * U^2). Then the correlation gave a tip
-  speed of 0.39 * U, which does not match an injection at U, and a penetration after break-up
-  about 1.6 times too short. The argument cv changes it.
+  dp = 0.5 * rho_l * (U / cv)^2, where cv is the velocity coefficient of the nozzle. I use
+  cv = 0.9 (params.json) and also show cv = 1. See "Velocity coefficient" below.
 - The correlation was fitted to diesel sprays at much higher injection pressure than this
   tutorial uses. So my comparison shows agreement with an empirical trend. It is not a
   validation.
@@ -25,27 +22,30 @@ Why I chose this correlation
   original column (0.39, 2.95 and 28.7, which is 28.65 rounded). The two sources agree. The
   two formulas also meet at t_break: they differ by 0.07 % for 28.65 and by 0.7 % for the
   rounded value 29 that I used before.
-- Velocity coefficient: in both sources 0.39 is the velocity coefficient (Arai: Kv = Cv), fitted
-  to a jerk-type injection system. The pressure drop is therefore derived with cv = 0.39
-  (params.json, injector.velocity_coefficient). A nozzle that is not a jerk-pump system may have
-  another value; the input study varies it. See the README, "Correlation constants".
+- Velocity coefficient: the tutorial's discharge coefficient is Cd = 0.9. Cd is the velocity
+  coefficient times the area coefficient, and the area coefficient is at most 1, so
+  0.9 <= cv <= 1 for this injector. The solver's pressure-driven option, U = sqrt(2*dp/rho_l),
+  corresponds to cv = 1. I take the lower end, 0.9, which gives the larger gap, as baseline.
+- Why not 0.39: it is the coefficient that Hiroyasu and Arai fitted for a jerk-type system, and
+  it is already inside the first formula. Using it again for dp assumes a nozzle with
+  cv < Cd, which cannot be, and gives about 2000 bar for a 305 m/s injection.
 """
 import numpy as np
 
-CV_HIROYASU_ARAI = 0.39  # velocity coefficient of the correlation (SAE 900475)
+CV_NOZZLE = 0.9  # velocity coefficient of the nozzle, the lower limit given by Cd = 0.9
 
 
-def pressure_drop(u0, rho_l, cv=CV_HIROYASU_ARAI):
+def pressure_drop(u0, rho_l, cv=CV_NOZZLE):
     """Pressure drop from the injection velocity, using u0 = cv * sqrt(2*dp/rho_l)."""
     return 0.5 * rho_l * (u0 / cv) ** 2
 
 
-def break_up_time(d0, u0, rho_l, rho_a, cv=CV_HIROYASU_ARAI):
+def break_up_time(d0, u0, rho_l, rho_a, cv=CV_NOZZLE):
     dp = pressure_drop(u0, rho_l, cv)
     return float(28.65 * rho_l * d0 / np.sqrt(rho_a * dp))
 
 
-def hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=CV_HIROYASU_ARAI):
+def hiroyasu_arai(t, d0, u0, rho_l, rho_a, cv=CV_NOZZLE):
     t = np.asarray(t, dtype=float)
     dp = pressure_drop(u0, rho_l, cv)
     t_break = break_up_time(d0, u0, rho_l, rho_a, cv)
