@@ -6,6 +6,7 @@ error in analysis/image_study.py and do not test for it here.
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
@@ -133,3 +134,55 @@ def test_threshold_inflated_flags_a_gradient():
 
     _, info = ip.segment(frame * (1 - 0.1 * make_ramps()["far"]), bg)
     assert info["threshold_inflated"]
+
+
+def test_threshold_scale_multiplies_the_threshold():
+    frame, bg = study.make_frame(study.wedge_opacity(250), 250, seed=2)
+    _, info = ip.segment(frame, bg)
+    _, scaled = ip.segment(frame, bg, threshold_scale=2.0)
+    assert scaled["threshold"] == pytest.approx(2.0 * info["threshold"])
+    assert scaled["threshold_inflated"] == info["threshold_inflated"]
+
+
+def test_threshold_range_contains_the_default_result():
+    frame, bg = study.make_frame(study.wedge_opacity(250, tip_opacity=0.05), 250, seed=2)
+    penetration, angle = ip.penetration_and_angle(ip.segment(frame, bg)[0], PIXEL)
+    span = ip.threshold_range(frame, bg, PIXEL, (0.5, 2.0))
+    assert span["S_image_min"] <= penetration <= span["S_image_max"]
+    assert span["theta_image_min_deg"] <= angle <= span["theta_image_max_deg"]
+    # a fading tip is shorter at a higher threshold, so the range has a width
+    assert span["S_image_min"] < span["S_image_max"]
+
+
+def test_threshold_range_is_nan_if_the_spray_disappears():
+    frame, bg = study.make_frame(study.wedge_opacity(250), 250, seed=2)
+    span = ip.threshold_range(frame, bg, PIXEL, (1.0, 1000.0))
+    assert np.isnan(span["S_image_min"])
+    assert np.isnan(span["S_image_max"])
+
+
+def test_analyse_sequence_passes_the_settings_on():
+    frame, bg = study.make_frame(study.wedge_opacity(250), 250, seed=2)
+    table, _ = ip.analyse_sequence([frame], bg, [0.0], PIXEL, min_contrast=0.2)
+    assert table["threshold"][0] == pytest.approx(0.2)
+    assert "S_image_min" not in table
+
+
+def test_command_line_writes_range_and_overlay(tmp_path, monkeypatch):
+    frame, bg = study.make_frame(study.wedge_opacity(250), 250, seed=2)
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    cv2.imwrite(str(frames / "frame_t0000100.0us.png"), (40000 * frame / bg.max()).astype(np.uint16))
+    cv2.imwrite(str(tmp_path / "bg.png"), (40000 * bg / bg.max()).astype(np.uint16))
+    out = tmp_path / "out.csv"
+    arguments = ["image_pipeline.py", "--images", str(frames), "--background", str(tmp_path / "bg.png"),
+                 "--pixel-size", str(PIXEL), "--out", str(out), "--threshold-factors", "0.5", "2"]
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--overlay-dir", str(tmp_path / "overlay")])
+    ip.main()
+    assert "S_image_min" in out.read_text()
+    assert (tmp_path / "overlay" / "frame_t0000100.0us_overlay.png").exists()
+
+    monkeypatch.setattr(sys, "argv", arguments + ["--overlay-dir", str(frames)])
+    with pytest.raises(SystemExit):
+        ip.main()

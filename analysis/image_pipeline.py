@@ -15,6 +15,9 @@ right (rotate or flip your images first if needed). To run it on your own frames
 
     python analysis/image_pipeline.py --images DIR --background bg.png --pixel-size 1e-4
 
+Add --overlay-dir DIR to save every frame with the detected outline drawn on it, and
+--threshold-factors 0.5 2 to see how much the result depends on the threshold.
+
 Why I chose these steps
 - Flat-field and not simple subtraction: dividing by the background corrects the uneven light
   as a factor, which fits how light is blocked (Beer-Lambert). With subtraction, the contrast
@@ -133,8 +136,8 @@ def keep_nozzle_regions(mask, nozzle_margin_px):
 
 
 def segment(frame, bg, smooth_px=1.5, n_sigma=6.0, min_contrast=0.02, nozzle_margin_px=5,
-            open_px=3, correct_background=False):
-    """Steps 1 to 4. Returns the spray mask (True = spray) and a dictionary with the
+            open_px=3, correct_background=False, threshold_scale=1.0):
+    """Steps 1 to 4. threshold_scale multiplies the final threshold (see threshold_range). Returns the spray mask (True = spray) and a dictionary with the
     threshold, the noise level and two flags.
 
     threshold_inflated: the threshold is more than 1.5 times the value that the noise between
@@ -168,6 +171,7 @@ def segment(frame, bg, smooth_px=1.5, n_sigma=6.0, min_contrast=0.02, nozzle_mar
     expected_threshold = max(n_sigma * local_sigma, min_contrast)
     inflated = threshold > 1.5 * expected_threshold
 
+    threshold *= threshold_scale  # after the flag, so that the flag does not depend on it
     mask = (signal - base) > threshold
     # The opening removes very small spots. With open_px = 1 nothing is removed.
     mask = ndimage.binary_opening(mask, structure=np.ones((open_px, open_px)))
@@ -212,15 +216,54 @@ def penetration_and_angle(mask, pixel_size, frac=(0.2, 0.8)):
     return penetration, float(angle)
 
 
-def analyse_sequence(images, bg, times, pixel_size, correct_background=False):
-    """Analyse all frames. Returns a table with the results and the list of masks."""
+def threshold_range(frame, bg, pixel_size, factors, **settings):
+    """Lowest and highest result when the threshold is multiplied by 1 and by each factor.
+
+    This shows how much the result depends on the threshold. It is not a confidence interval.
+    If the length or angle cannot be measured at one threshold, its range is NaN, because a
+    range from the other thresholds would look more certain than it is.
+    """
+    results = []
+    for factor in (1.0, *factors):
+        mask, _ = segment(frame, bg, threshold_scale=factor, **settings)
+        results.append(penetration_and_angle(mask, pixel_size))
+    lengths, angles = np.array(results).T
+    return {"S_image_min": lengths.min(), "S_image_max": lengths.max(),
+            "theta_image_min_deg": angles.min(), "theta_image_max_deg": angles.max()}
+
+
+def draw_overlay(frame, mask):
+    """The frame as an 8-bit colour image with the outline of the mask and the tip drawn on it."""
+    grey = np.clip(255.0 * frame / max(frame.max(), 1.0), 0, 255).astype(np.uint8)
+    image = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+    orange = (0, 140, 255)  # OpenCV uses the order blue, green, red
+    contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(image, contours, -1, orange, 1)
+    columns = np.where(mask.any(axis=0))[0]
+    if len(columns):
+        tip = int(columns.max())
+        cv2.line(image, (tip, 0), (tip, mask.shape[0] - 1), orange, 1)
+    return image
+
+
+def analyse_sequence(images, bg, times, pixel_size, correct_background=False,
+                     threshold_factors=None, **settings):
+    """Analyse all frames. Returns a table with the results and the list of masks.
+
+    settings are passed on to segment. With threshold_factors, the table also has the columns
+    of threshold_range.
+    """
     rows = []
     masks = []
     for image, t in zip(images, times):
-        mask, info = segment(image.astype(np.float64), bg, correct_background=correct_background)
+        frame = image.astype(np.float64)
+        mask, info = segment(frame, bg, correct_background=correct_background, **settings)
         penetration, angle = penetration_and_angle(mask, pixel_size)
         row = {"t": t, "S_image": penetration, "theta_image_deg": angle}
         row.update(info)
+        if threshold_factors:
+            row.update(threshold_range(frame, bg, pixel_size, threshold_factors,
+                                       correct_background=correct_background, **settings))
         rows.append(row)
         masks.append(mask)
     return pd.DataFrame(rows), masks
@@ -253,7 +296,20 @@ def main():
     parser.add_argument("--out", default="image_results.csv")
     parser.add_argument("--correct-background", action="store_true",
                         help="experimental: remove a linear illumination gradient; inspect the results")
+    parser.add_argument("--smooth-px", type=float, default=1.5, help="Gaussian smoothing in pixels")
+    parser.add_argument("--n-sigma", type=float, default=6.0, help="threshold in noise standard deviations")
+    parser.add_argument("--min-contrast", type=float, default=0.02, help="lowest allowed threshold, 0 to 1")
+    parser.add_argument("--open-px", type=int, default=3, help="size of the opening; 1 switches it off")
+    parser.add_argument("--nozzle-margin-px", type=int, default=5,
+                        help="a region must start this close to the left edge")
+    parser.add_argument("--overlay-dir", default=None, help="save frames with the detected outline here")
+    parser.add_argument("--threshold-factors", type=float, nargs=2, default=None, metavar=("LOW", "HIGH"),
+                        help="also report the range of results with the threshold times LOW and HIGH")
     args = parser.parse_args()
+
+    # Overlays in the frame folder would be read as frames in the next run
+    if args.overlay_dir and Path(args.overlay_dir).resolve() == Path(args.images).resolve():
+        raise SystemExit("--overlay-dir must not be the folder of the frames.")
 
     files = list_frames(args.images, Path(args.background).name)
     images = [load_gray(file) for file in files]
@@ -266,9 +322,18 @@ def main():
         times = [i / args.fps for i in range(len(files))]
 
     bg = load_gray(Path(args.background))
-    results, _ = analyse_sequence(images, bg, times, args.pixel_size, args.correct_background)
+    results, masks = analyse_sequence(
+        images, bg, times, args.pixel_size, args.correct_background, args.threshold_factors,
+        smooth_px=args.smooth_px, n_sigma=args.n_sigma, min_contrast=args.min_contrast,
+        open_px=args.open_px, nozzle_margin_px=args.nozzle_margin_px)
     results.to_csv(args.out, index=False)
     print(results.to_string(index=False))
+
+    if args.overlay_dir:
+        out_dir = Path(args.overlay_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for file, image, mask in zip(files, images, masks):
+            cv2.imwrite(str(out_dir / f"{file.stem}_overlay.png"), draw_overlay(image, mask))
 
     n_inflated = int(results["threshold_inflated"].sum())
     if n_inflated > 0:
