@@ -279,6 +279,11 @@ noisy.
 python3 analysis/image_pipeline.py --images DIR --background bg.png --pixel-size 1e-4
 ```
 
+To check the result, `--overlay-dir DIR` saves every frame with the detected outline and tip, and
+`--threshold-factors 0.5 2` adds the lowest and highest length and angle with the threshold times 0.5, 1 and 2. This
+range shows the dependence on the threshold; it is not a confidence interval. `--min-contrast`, `--n-sigma`,
+`--smooth-px`, `--open-px` and `--nozzle-margin-px` change the settings (`--help` lists them).
+
 If it warns about `threshold_inflated`, see [Robustness on drawn frames](#robustness-on-drawn-frames).
 
 ### Robustness on drawn frames
