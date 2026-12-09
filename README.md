@@ -419,6 +419,34 @@ results in this README use the default method.
 - Single run per mesh, no repeat with other random seeds; the parcel injection is stochastic, so a repeat would give
   a small variation of the numbers above.
 
+### Assumptions and their justification
+
+Every choice below is an assumption of mine, not a measured fact. For each one I give why I made it, what it would
+change, and whether I tested it. "Tested" means I ran it and the result is in this README; "not tested" means the
+effect is unknown.
+
+| # | Assumption | Why I made it | What it could change | Status |
+|---|---|---|---|---|
+| 1 | **The correlation is a fair reference.** Hiroyasu–Arai describes the penetration of a non-evaporating spray. | I need a published relation that needs only the pressure drop, the densities and the nozzle diameter. I have no measured penetration for this case. | If the correlation is wrong for this injector, every deviation in this README is wrong in the same way. It was fitted to diesel sprays at much higher injection pressure, so this is an extrapolation. | Not testable here. Only measured data (for example a matching ECN case) can settle it. |
+| 2 | **Cold mode (293 K) gives a non-evaporating spray.** | At the tutorial's 800 K the liquid evaporates and the length saturates, which the correlation does not describe. | Some liquid may still evaporate, which would shorten the measured penetration. | Not tested. I did not measure the evaporated mass. |
+| 3 | **Constant velocity of 305 m/s** (time mean over 0–1 ms) goes into the correlation. | The correlation needs one velocity. The mean of the tutorial's own table is the least arbitrary single value. | The true velocity peaks at 389 m/s and falls to about 200 m/s, so the correlation is too fast late and too slow early. | Tested: the [input study](#correlation-inputs) (274.5 and 389 m/s) and the [ramp-up check](#ramp-up-check). The shape difference remains. |
+| 4 | **Velocity coefficient c_v = 0.9** converts U into the pressure drop, dp = ½ ρ_l (U / c_v)². | The discharge coefficient is C_d = 0.9 = C_v · C_a with C_a ≤ 1, so c_v ≥ 0.9, and c_v ≤ 1. I took the end of the range with the larger gap, so I do not flatter the simulation. | c_v = 1 lowers the medium-mesh deviation from 14.3 % to 9.6 %. A value of 0.39 would give 43.6 %. | Tested: [Velocity coefficient](#velocity-coefficient). I keep 0.9 as the baseline. I have no nozzle data to narrow the range. |
+| 5 | **Original constants of the correlation** (0.39, 2.95, 28.65). | They are the published values of the original paper. | The modified set (Kp = 3.36) for common-rail systems would raise the correlation by about 14 %. | Tested for c_v = 0.9: the deviation would be 24.7 % (medium) and 20.5 % (fine). Not used. |
+| 6 | **Liquid density 662 kg/m³** (n-heptane at 320 K). | It is a literature estimate, not a value read from OpenFOAM. | It scales the velocity and the pressure drop. | Tested over 640–685 kg/m³ in the [input study](#correlation-inputs): the effect is small. |
+| 7 | **The input ranges** (velocity, c_v, density) of the sensitivity study. | I chose them from the injection table and from the argument for assumption 4. | The band is not a confidence interval. | The ranges are assumed. They are not measured uncertainties. |
+| 8 | **S99 (99 % of the liquid mass) is the penetration length.** | The furthest parcel is a single fast droplet and is noisy. A mass percentile is stable. | S_max and S95 are written to the CSV files. | Tested: S_max differs from S99 by less than 1 % at 1 ms ([Ramp-up check](#ramp-up-check)). |
+| 9 | **The evaluation window is 0.2–1.0 ms.** | Before 0.2 ms only a few parcels exist, so the metrics are noisy. | A different window changes the mean deviation. The deviation is largest at the start. | The window is a choice. The deviation at 1 ms is quoted next to the window mean. |
+| 10 | **Tutorial models are unchanged** (k–ε, Reitz–Diwakar, no dispersion). | I want to test the tutorial as it is delivered and not tune it towards the correlation. | Single changes move S99 by 5–20 %. | Tested one at a time in [What moves the deviation](#what-moves-the-deviation). A case that lands closer is not shown to be more correct. |
+| 11 | **Three meshes with a ratio of about 1.3** are enough to judge the mesh sensitivity. | Three meshes are the minimum for an order estimate, and the finest one is the longest run (100 min). | The nozzle is smaller than a cell, so the spray start depends on the cell size. | The observed order p = 6.05 is rejected. I quote the GCI for the formal order p = 2 (9.1 %). Not mesh independent. |
+| 12 | **One run per mesh, one random seed.** | The runs are long and I did not repeat them. | The parcel injection is stochastic, so the numbers vary a little. | Not tested. The parcel-count study (a quarter and four times as many parcels) shows the effect of the parcel number only. |
+| 13 | **Rendered frames can test the image pipeline.** | I have no real camera frames for this case. | The frames have no refraction, scattering or lens, so the accuracy on real images is unknown. | Tested on rendered frames only. The image result checks the pipeline against the parcels and is not an experimental result. |
+| 14 | **The pipeline settings** (smoothing 1.5 px, threshold 6 σ with a 2 % floor, 3 × 3 opening). | I set them by hand on the rendered frames and did not tune them against the parcel result. | The threshold matters most for the penetration length. | Tested in the [robustness study](#robustness-on-drawn-frames). Opening has no visible effect on these frames. |
+
+**How to read the agreement.** The medium and fine meshes come within 9.5–14.3 % of the correlation. Assumptions 3, 4
+and 10 each move that number by an amount comparable to the whole gap. I therefore do not call it a validation. What the
+results do support is narrower: the simulation is below the correlation early and approaches it late, and the
+mesh, the model choice and the velocity coefficient each change the answer by amounts that are known and reported.
+
 ## 6. Reproduce
 
 ```bash
