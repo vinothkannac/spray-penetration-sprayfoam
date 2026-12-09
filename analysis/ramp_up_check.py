@@ -27,15 +27,15 @@ Check 1: velocity history
 - Variant "instantaneous": I use U(t) at every time. This ignores the history and falls to
   about 200 m/s at 1 ms. It is not a prediction, only a check of how much the late velocity matters.
 
-Check 2: comparison without the velocity coefficient
-- Before break-up the correlation is S = U * t and does not contain cv. After break-up it
-  scales with cv^(-1/2) and with t^(1/2). So two things can be compared without choosing cv:
-  the exponent n in S ~ t^n (the correlation gives 0.5), and the cv that would make the second
-  stage of the correlation equal to the simulation ("implied cv"). The implied cv is a
-  diagnostic and not a fit. A value above 1 is not physical for a nozzle. Times before the
-  break-up time of their own implied cv are left out, because the second stage does not apply.
-- The stage before break-up cannot be checked with the saved data. With cv = 0.39 it ends at
-  32.8 us and the first saved time is 50 us. The report says so.
+Check 2: shape of the curve
+- After break-up the correlation scales with cv^(-1/2) and with t^(1/2). So two things can be
+  compared: the exponent n in S ~ t^n (the correlation gives 0.5), which does not depend on cv,
+  and the cv that would make the second stage of the correlation equal to the simulation
+  ("implied cv"). The implied cv is a diagnostic and not a fit. A value above 1 is not physical
+  for a nozzle. Times before the break-up time of their own implied cv are left out, because
+  the second stage does not apply.
+- The saved data, every 50 us, hardly resolves the stage before break-up. analysis/gap_study.py
+  looks at the first 0.1 ms with output every 5 us.
 """
 import argparse
 import json
@@ -196,8 +196,8 @@ def write_markdown(path, variants, shape, exponent_corr, t_break, first_time, le
         lines.append(f"| {row['mesh']} | {row['exponent_n']:.2f} | {row['implied_cv_mean']:.2f} | "
                      f"{row['implied_cv_first']:.2f} | {row['implied_cv_last']:.2f} | {row['first_used_time_s'] * 1e3:g} | "
                      f"{row['second_stage_times']} of {row['window_times']} |")
-    lines += ["", f"Stage before break-up (S = U t, no cv): it ends at {t_break * 1e6:.1f} us and the first saved time is "
-              f"{first_time * 1e6:.0f} us, so the saved data cannot test it."]
+    lines += ["", f"Stage before break-up: it ends at {t_break * 1e6:.1f} us and the first saved time is "
+              f"{first_time * 1e6:.0f} us. These data hardly resolve it; see results/gap_study for 5 us output."]
     path.write_text("\n".join(lines) + "\n")
 
 

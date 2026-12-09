@@ -2,9 +2,9 @@ Check 1: velocity history. Mean absolute deviation (mean deviation) of S99 from 
 
 | Correlation with | coarse | medium | fine | medium, at the first saved time | medium, at the last time |
 |---|---:|---:|---:|---:|---:|
-| constant mean velocity (my baseline) | 57.0 (-57.0) | 43.6 (-43.6) | 40.4 (-40.4) | -76.5 | -37.5 |
-| cumulative-mean velocity | 58.5 (-58.5) | 45.5 (-45.5) | 42.5 (-42.5) | -61.4 | -37.6 |
-| instantaneous velocity (ignores the history) | 55.7 (-55.7) | 42.0 (-42.0) | 38.9 (-38.9) | -75.3 | -23.1 |
+| constant mean velocity (my baseline) | 34.7 (-34.7) | 14.3 (-14.3) | 9.5 (-9.5) | -56.1 | -5.1 |
+| cumulative-mean velocity | 36.9 (-36.9) | 17.2 (-17.2) | 12.6 (-12.6) | -10.9 | -5.2 |
+| instantaneous velocity (ignores the history) | 32.7 (-32.7) | 17.5 (-11.9) | 14.9 (-7.1) | -51.7 | +16.8 |
 
 Check 2: shape and implied velocity coefficient (window only).
 
@@ -18,4 +18,4 @@ The implied cv uses only the times in the second stage. Before break-up the form
 | medium | 0.72 | 1.27 | 2.09 | 1.00 | 0.2 | 17 of 17 |
 | fine | 0.68 | 1.12 | 1.75 | 0.94 | 0.2 | 17 of 17 |
 
-Stage before break-up (S = U t, no cv): it ends at 32.8 us and the first saved time is 50 us, so the saved data cannot test it.
+Stage before break-up: it ends at 75.8 us and the first saved time is 50 us. These data hardly resolve it; see results/gap_study for 5 us output.

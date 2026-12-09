@@ -43,7 +43,7 @@ flowRateProfile table ((0 0.1) (1e-4 9) (1.25e-3 4) (1.251e-3 0));
 TEST_PARAMS = {
     "injector": {"origin_m": [0.0, 0.0995, 0.0], "direction": [0.0, -1.0, 0.0],
                  "nozzle_diameter_m": 1.0e-4, "injection_velocity_m_s": 400.0, "liquid_density_kg_m3": 684.0,
-                 "velocity_coefficient": 0.39},
+                 "velocity_coefficient": 0.9},
     "ambient": {"pressure_Pa": 5.0e6, "temperature_K": 293.0, "gas_constant_J_per_kgK": 287.0},
 }
 
