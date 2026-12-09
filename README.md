@@ -233,6 +233,11 @@ fine results on average. The input band above does not include this.
 coloured by diameter. Dashed lines: S99. All meshes show the same structure: a narrow jet followed by a wide
 "mushroom" head. The coarse mesh produces a wider and shorter spray.*
 
+![Animation of the spray growing over the first millisecond for the three meshes](results/figures/spray_growth.gif)
+
+*Animation 1. The same view for every written time from 0.05 to 1 ms, made by `analysis/animate_spray.py`
+from the parcel files. The dashed line is S99 at that time.*
+
 ### What moves the deviation
 
 I ran the medium mesh again with one change at a time (`scripts/make_gap_cases.py`, `analysis/gap_study.py`).
